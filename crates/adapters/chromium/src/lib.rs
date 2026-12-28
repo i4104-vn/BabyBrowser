@@ -190,6 +190,9 @@ mod cef_runtime {
 
     impl CefRuntime {
         pub fn initialize() -> Result<Option<Self>, CefStartupError> {
+            if cef::api_hash(cef::sys::CEF_API_VERSION_LAST, 0).is_null() {
+                return Err(CefStartupError::new("CEF API version negotiation failed"));
+            }
             let args = Args::new();
             let Some(command_line) = args.as_cmd_line() else {
                 return Err(CefStartupError::new(

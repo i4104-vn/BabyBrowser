@@ -29,6 +29,11 @@ hãy đóng gói binary CEF cùng phiên bản Chromium đã pin; trên Linux c�
 đặt thư mục thư viện CEF vào `LD_LIBRARY_PATH` hoặc cấu hình `CEF_PATH` theo
 hướng dẫn của [`cef-rs`](https://github.com/tauri-apps/cef-rs).
 
+Bản phân phối Linux cần cấu hình `chrome-sandbox` đúng quyền để giữ sandbox
+Chromium; không nên tắt sandbox trong production. Môi trường container không có
+Wayland/X11 compositor hoặc không cho phép sandbox host sẽ không thể mở cửa sổ
+CEF dù binary đã compile thành công.
+
 ## Kiểm tra
 
 ```bash
