@@ -1,6 +1,6 @@
 # BabyBrowser
 
-BabyBrowser là một browser shell native viết bằng Rust, được thiết kế để dùng Chromium Embedded Framework (CEF) làm web runtime trong các giai đoạn tiếp theo.
+BabyBrowser là một browser shell native viết bằng Rust, với Chromium Embedded Framework (CEF) được tích hợp tùy chọn làm web runtime.
 
 Phiên bản đầu tiên tập trung vào giao diện browser chrome:
 
@@ -15,6 +15,19 @@ Phiên bản đầu tiên tập trung vào giao diện browser chrome:
 ```bash
 cargo run -p baby-browser
 ```
+
+## Chạy với Chromium/CEF
+
+Build binary với adapter CEF thật:
+
+```bash
+cargo run -p baby-browser --features cef-runtime
+```
+
+Lần build đầu sẽ tải CEF runtime tương ứng với `cef-rs`. Khi phân phối ứng dụng,
+hãy đóng gói binary CEF cùng phiên bản Chromium đã pin; trên Linux có thể cần
+đặt thư mục thư viện CEF vào `LD_LIBRARY_PATH` hoặc cấu hình `CEF_PATH` theo
+hướng dẫn của [`cef-rs`](https://github.com/tauri-apps/cef-rs).
 
 ## Kiểm tra
 
@@ -41,10 +54,14 @@ Workspace được chia theo hướng Hexagonal + Clean Architecture:
 apps/baby-browser                 composition root
 crates/adapters/iced-ui           inbound adapter: native UI shell
 crates/adapters/persistence       outbound adapter: local preferences
+crates/adapters/chromium          outbound adapter: CEF browser engine
 crates/application                use cases và application state
 crates/ports                      inbound/outbound ports
 crates/domain                     entities, value objects, invariants
 ```
 
-Chromium/CEF chưa được link trong milestone UI này. `BrowserEngine` đã được định nghĩa ở `crates/ports` để việc tích hợp CEF không làm rò rỉ API engine vào domain hoặc UI.
+`crates/adapters/chromium` chứa adapter `cef-rs` tùy chọn. Khi bật
+`cef-runtime`, CEF chạy ở chế độ off-screen rendering: frame BGRA từ Chromium
+được chuyển thành RGBA và hiển thị trong content surface của Iced. CEF types
+không đi qua `crates/ports`, còn UI chỉ biết `BrowserEngine` và `BrowserSurface`.
 

@@ -7,6 +7,7 @@ members = [
     "crates/ports",
     "crates/adapters/persistence",
     "crates/adapters/iced-ui",
+    "crates/adapters/chromium",
 ]
 
 [workspace.package]
@@ -22,4 +23,5 @@ babybrowser-application = { path = "crates/application" }
 babybrowser-ports = { path = "crates/ports" }
 babybrowser-persistence = { path = "crates/adapters/persistence" }
 babybrowser-iced-ui = { path = "crates/adapters/iced-ui" }
+babybrowser-chromium = { path = "crates/adapters/chromium" }
 

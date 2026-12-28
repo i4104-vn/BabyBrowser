@@ -9,6 +9,13 @@ authors.workspace = true
 name = "baby-browser"
 path = "src/main.rs"
 
+[features]
+default = []
+cef-runtime = ["babybrowser-chromium/cef-runtime"]
+
 [dependencies]
+babybrowser-chromium.workspace = true
 babybrowser-iced-ui.workspace = true
+babybrowser-persistence.workspace = true
+babybrowser-ports.workspace = true
 

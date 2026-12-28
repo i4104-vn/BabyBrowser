@@ -3,6 +3,18 @@
 use babybrowser_domain::{SidebarState, TabId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserFrame {
+    pub tab_id: TabId,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+pub trait BrowserSurface: Send + Sync {
+    fn take_frame(&self, tab_id: TabId) -> Option<BrowserFrame>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineNavigation {
     pub tab_id: TabId,
     pub url: String,

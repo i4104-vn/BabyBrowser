@@ -7,8 +7,9 @@ authors.workspace = true
 
 [dependencies]
 babybrowser-application.workspace = true
+babybrowser-chromium.workspace = true
 babybrowser-domain.workspace = true
 babybrowser-persistence.workspace = true
 babybrowser-ports.workspace = true
-iced = { version = "0.14", features = ["tokio"] }
+iced = { version = "0.14", features = ["image", "tokio"] }
 

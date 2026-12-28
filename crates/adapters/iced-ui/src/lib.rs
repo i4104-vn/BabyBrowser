@@ -1,15 +1,19 @@
 //! Iced adapter for the BabyBrowser chrome prototype.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use babybrowser_application::{BrowserCommand, BrowserSession};
+use babybrowser_chromium::UnavailableChromiumEngine;
 use babybrowser_domain::{SidebarItem, Tab, TabId};
 use babybrowser_persistence::FilePreferencesRepository;
-use babybrowser_ports::PreferencesRepository;
+use babybrowser_ports::{BrowserEngine, BrowserSurface, PreferencesRepository};
 use iced::widget::{
-    Space, button, column, container, mouse_area, row, scrollable, stack, text, text_input,
+    Space, button, column, container, image, mouse_area, row, scrollable, stack, text, text_input,
 };
-use iced::{Alignment, Background, Border, Color, Element, Length, Shadow, Task, Theme};
+use iced::{
+    Alignment, Background, Border, Color, Element, Length, Shadow, Subscription, Task, Theme,
+};
 
 const BG: Color = Color::from_rgb(0.055, 0.067, 0.09);
 const SURFACE: Color = Color::from_rgb(0.09, 0.11, 0.15);
@@ -37,12 +41,15 @@ pub enum Message {
     Maximize,
     CloseWindow,
     BeginWindowDrag,
+    FrameTick,
 }
 
 pub struct BrowserShell {
     session: BrowserSession,
     address: String,
     maximized: bool,
+    surface: Option<Arc<dyn BrowserSurface>>,
+    browser_image: Option<iced::widget::image::Handle>,
 }
 
 fn app_theme(_: &BrowserShell) -> Theme {
@@ -54,8 +61,12 @@ fn app_title(_: &BrowserShell) -> String {
 }
 
 impl BrowserShell {
-    pub fn new(preferences: Arc<dyn PreferencesRepository>) -> Self {
-        let session = BrowserSession::new(preferences);
+    pub fn new(
+        preferences: Arc<dyn PreferencesRepository>,
+        engine: Arc<dyn BrowserEngine>,
+        surface: Option<Arc<dyn BrowserSurface>>,
+    ) -> Self {
+        let session = BrowserSession::new(preferences, engine);
         let address = session
             .workspace
             .active_tab()
@@ -65,22 +76,51 @@ impl BrowserShell {
             session,
             address,
             maximized: false,
+            surface,
+            browser_image: None,
         }
     }
 
     pub fn run() -> iced::Result {
         let preferences: Arc<dyn PreferencesRepository> =
             Arc::new(FilePreferencesRepository::in_local_project());
+        let engine: Arc<dyn BrowserEngine> = Arc::new(UnavailableChromiumEngine);
+        Self::run_with_engine(preferences, engine, None)
+    }
+
+    pub fn run_with_engine(
+        preferences: Arc<dyn PreferencesRepository>,
+        engine: Arc<dyn BrowserEngine>,
+        surface: Option<Arc<dyn BrowserSurface>>,
+    ) -> iced::Result {
         iced::application(
-            move || (Self::new(Arc::clone(&preferences)), Task::none()),
+            move || {
+                (
+                    Self::new(
+                        Arc::clone(&preferences),
+                        Arc::clone(&engine),
+                        surface.clone(),
+                    ),
+                    Task::none(),
+                )
+            },
             update,
             view,
         )
         .theme(app_theme)
         .title(app_title)
+        .subscription(subscription)
         .window_size(iced::Size::new(1440.0, 900.0))
         .decorations(false)
         .run()
+    }
+}
+
+fn subscription(shell: &BrowserShell) -> Subscription<Message> {
+    if shell.surface.is_some() {
+        iced::time::every(Duration::from_millis(16)).map(|_| Message::FrameTick)
+    } else {
+        Subscription::none()
     }
 }
 
@@ -88,6 +128,7 @@ pub fn update(shell: &mut BrowserShell, message: Message) -> Task<Message> {
     match message {
         Message::SelectTab(id) => {
             shell.session.dispatch(BrowserCommand::SelectTab(id));
+            shell.browser_image = None;
             if let Some(tab) = shell.session.workspace.active_tab() {
                 shell.address = tab.url.clone();
             }
@@ -95,27 +136,31 @@ pub fn update(shell: &mut BrowserShell, message: Message) -> Task<Message> {
         Message::TogglePin(id) => shell.session.dispatch(BrowserCommand::TogglePin(id)),
         Message::MoveTabLeft(id) => shell.session.dispatch(BrowserCommand::MoveTabLeft(id)),
         Message::MoveTabRight(id) => shell.session.dispatch(BrowserCommand::MoveTabRight(id)),
-        Message::CloseTab(id) => shell.session.dispatch(BrowserCommand::CloseTab(id)),
-        Message::NewTab => shell.session.dispatch(BrowserCommand::NewTab),
+        Message::CloseTab(id) => {
+            shell.session.dispatch(BrowserCommand::CloseTab(id));
+            shell.browser_image = None;
+        }
+        Message::NewTab => {
+            shell.session.dispatch(BrowserCommand::NewTab);
+            shell.browser_image = None;
+        }
         Message::ToggleSidebar => shell.session.dispatch(BrowserCommand::ToggleSidebar),
         Message::PinToSidebar(id) => shell.session.dispatch(BrowserCommand::PinTabToSidebar(id)),
-        Message::OpenSidebarItem(id) => shell.session.dispatch(BrowserCommand::OpenSidebarItem(id)),
+        Message::OpenSidebarItem(id) => {
+            shell.session.dispatch(BrowserCommand::OpenSidebarItem(id));
+            shell.browser_image = None;
+        }
         Message::ResizeSidebar(delta) => shell.session.dispatch(BrowserCommand::ResizeSidebar {
             delta,
             viewport_width: shell.session.workspace.viewport_width,
         }),
         Message::AddressChanged(address) => shell.address = address,
         Message::Navigate => {
-            if let Some(tab) = shell
-                .session
-                .workspace
-                .tabs
-                .iter_mut()
-                .find(|tab| tab.id == shell.session.workspace.active_tab)
-            {
-                tab.url = shell.address.clone();
-                tab.title = "Loading…".into();
-            }
+            shell.browser_image = None;
+            shell.session.dispatch(BrowserCommand::Navigate {
+                tab_id: shell.session.workspace.active_tab,
+                url: shell.address.clone(),
+            });
         }
         Message::Minimize => {
             return iced::window::latest().then(|id| match id {
@@ -136,6 +181,19 @@ pub fn update(shell: &mut BrowserShell, message: Message) -> Task<Message> {
                 Some(id) => iced::window::drag(id),
                 None => Task::none(),
             });
+        }
+        Message::FrameTick => {
+            let Some(surface) = shell.surface.as_ref() else {
+                return Task::none();
+            };
+            let Some(frame) = surface.take_frame(shell.session.workspace.active_tab) else {
+                return Task::none();
+            };
+            shell.browser_image = Some(iced::widget::image::Handle::from_rgba(
+                frame.width,
+                frame.height,
+                frame.pixels,
+            ));
         }
     }
     Task::none()
@@ -214,11 +272,11 @@ fn titlebar(shell: &BrowserShell) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
     )
-        .padding([8, 12])
-        .style(|_| surface_style(SURFACE, 0.0))
-        .width(Length::Fill)
-        .height(Length::Fixed(52.0))
-        .into()
+    .padding([8, 12])
+    .style(|_| surface_style(SURFACE, 0.0))
+    .width(Length::Fill)
+    .height(Length::Fixed(52.0))
+    .into()
 }
 
 fn tab_chip(tab: &Tab, active_id: TabId) -> Element<'_, Message> {
@@ -266,6 +324,18 @@ fn navigation_bar(shell: &BrowserShell) -> Element<'_, Message> {
 }
 
 fn content(shell: &BrowserShell) -> Element<'_, Message> {
+    if let Some(browser_image) = shell.browser_image.as_ref() {
+        return container(
+            image(browser_image.clone())
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .style(|_| surface_style(BG, 0.0))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
+    }
+
     let active = shell.session.workspace.active_tab();
     let (icon, title, url) = active
         .map(|tab| (tab.icon, tab.title.as_str(), tab.url.as_str()))
@@ -274,7 +344,7 @@ fn content(shell: &BrowserShell) -> Element<'_, Message> {
     let helper = column![
         text(format!("{icon}  {title}")).size(28).color(TEXT),
         text(url).size(14).color(ACCENT),
-        text("Browser content surface — Chromium/CEF will be mounted here in M1.")
+        text("Browser content surface — Chromium/CEF will appear here when enabled.")
             .size(14)
             .color(MUTED),
         row![

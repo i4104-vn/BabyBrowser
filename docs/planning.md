@@ -6,7 +6,7 @@ Xây dựng một browser desktop native bằng Rust với Chromium Embedded Fra
 
 ## Phạm vi milestone
 
-### M0 — UI shell prototype (đang triển khai)
+### M0 — UI shell prototype (đã hoàn thành phần lõi)
 
 - [x] Workspace Rust mới, chia crate theo Hexagonal/Clean Architecture.
 - [x] Custom titlebar: brand, tabs, tab mới, ba nút điều khiển.
@@ -15,18 +15,21 @@ Xây dựng một browser desktop native bằng Rust với Chromium Embedded Fra
 - [x] Drawer nổi trên trang, mở/đóng từ trái.
 - [x] Điều chỉnh chiều rộng drawer; clamp từ 240 px đến 50% chiều rộng viewport.
 - [x] Ghi nhớ chiều rộng drawer qua local preferences.
+- [x] Kéo cửa sổ từ vùng trống của titlebar; double-click titlebar để maximize.
 - [ ] Kéo-thả tab và sidebar item.
 - [ ] Animation trượt drawer và hover/pressed states hoàn chỉnh.
 - [ ] Visual regression screenshots.
 
-### M1 — Browser engine boundary
+### M1 — Browser engine boundary (đang triển khai)
 
-- [ ] Chọn bản CEF binary được pin theo OS và Chromium version.
-- [ ] Tạo `CefBrowserEngine` trong adapter riêng, không đưa CEF types qua port.
-- [ ] Tạo browser instance theo active tab.
+- [x] Chọn CEF qua dependency `cef-rs` và feature flag `cef-runtime`.
+- [x] Tạo `CefBrowserEngine` trong adapter riêng, không đưa CEF types qua port.
+- [x] Tạo browser instance theo active tab.
+- [x] Dùng CEF off-screen rendering để đưa browser frame vào Iced content surface.
 - [ ] Map navigation events, title, favicon, loading progress và history.
-- [ ] Tách browser subprocess và lifecycle shutdown theo yêu cầu CEF.
+- [x] Tách browser subprocess và lifecycle shutdown theo yêu cầu CEF.
 - [ ] Thiết lập download/resource/cache directories theo profile.
+- [ ] Forward mouse, keyboard, focus và resize events từ Iced vào CEF OSR.
 
 ### M2 — Navigation UX
 
@@ -101,7 +104,7 @@ Iced được dùng cho prototype vì là native Rust UI có state/update/view r
 1. CEF native child window đặt dưới lớp chrome UI.
 2. CEF OSR (off-screen rendering) để composite browser surface và drawer trong cùng một renderer.
 
-Đề xuất kiểm chứng native child window trước; nếu không đáp ứng được overlay, hit-testing hoặc cross-platform behavior thì chuyển sang OSR.
+Prototype hiện chọn OSR vì drawer cần nổi trên nội dung Chromium trong cùng một surface. CEF frame được lưu ở adapter và UI poll frame mới qua `BrowserSurface`; bước tiếp theo là forward input/focus/resize events để nội dung web tương tác đầy đủ.
 
 ## Rủi ro & cách giảm thiểu
 

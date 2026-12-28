@@ -7,7 +7,7 @@
 - `ports`: contracts cho UI, engine và persistence.
 - `adapters/iced-ui`: Iced renderer + input mapping.
 - `adapters/persistence`: filesystem-backed preferences.
-- `adapters/cef` (M1): Chromium Embedded Framework integration.
+- `adapters/chromium`: Chromium Embedded Framework integration qua `cef-rs`.
 
 ## State flow
 
@@ -29,7 +29,7 @@ Drawer là overlay state, không phải page navigation state. Vì vậy `sideba
 
 ## CEF integration seam
 
-`BrowserEngine` cần expose các capability ở mức browser product:
+`BrowserEngine` expose các capability ở mức browser product:
 
 - create/destroy browser surface;
 - navigate và cancel navigation;
@@ -37,5 +37,12 @@ Drawer là overlay state, không phải page navigation state. Vì vậy `sideba
 - execute script / bind app events khi cần;
 - nhận events: title, favicon, loading, address, crash.
 
-Không expose `CefBrowser`, `CefFrame` hoặc raw handles ra ngoài adapter. Application chỉ làm việc với `BrowserId`, `TabId`, URL và event DTOs.
+`BrowserSurface` bổ sung capability nhận frame OSR cuối cùng của một tab. Iced
+chỉ lấy `BrowserFrame` gồm kích thước và RGBA pixels; không biết CEF callback,
+`CefBrowser`, `CefFrame` hoặc raw handles. Application chỉ làm việc với `TabId`,
+URL và event DTOs.
+
+`CefRuntime` chịu trách nhiệm initialize/execute-process/shutdown. Mỗi tab có
+một browser CEF và render handler riêng; render handler ghi frame mới vào registry
+đồng bộ để UI lấy trong subscription 60 FPS.
 
