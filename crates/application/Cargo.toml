@@ -1,0 +1,11 @@
+[package]
+name = "babybrowser-application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+babybrowser-domain.workspace = true
+babybrowser-ports.workspace = true
+

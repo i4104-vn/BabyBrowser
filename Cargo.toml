@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "apps/baby-browser",
+    "crates/domain",
+    "crates/application",
+    "crates/ports",
+    "crates/adapters/persistence",
+    "crates/adapters/iced-ui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["BabyBrowser contributors"]
+repository = "https://github.com/your-org/baby-browser"
+
+[workspace.dependencies]
+babybrowser-domain = { path = "crates/domain" }
+babybrowser-application = { path = "crates/application" }
+babybrowser-ports = { path = "crates/ports" }
+babybrowser-persistence = { path = "crates/adapters/persistence" }
+babybrowser-iced-ui = { path = "crates/adapters/iced-ui" }
+

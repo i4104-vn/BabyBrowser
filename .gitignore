@@ -1,0 +1,14 @@
+/target/
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.git-babybrowser/
+
+# Local development state
+.babybrowser/
+
+# CEF/Chromium SDKs are downloaded outside the repository.
+cef-dist/
+chromium-dist/
+
